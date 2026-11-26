@@ -1,0 +1,37 @@
+        @import "tailwindcss";
+        .reveal {
+            animation: slide linear ease-in-out;
+            background-image: linear-gradient(to top, yellow, brown);
+            border-top-right-radius: 85px;
+            border-top-left-radius: 10px;
+        }
+        
+        @supports (animation-timeline: view()) {
+            .reveal {
+                animation-timeline: view();
+            }
+        }
+        
+        @supports (animation-range: entry 0% entry 100%) {
+            .reveal {
+                animation-range: entry 0% entry 100%;
+            }
+        }
+        
+        @view-transition {
+            navigation: auto;
+        }
+        
+         ::selection {
+            background-color: brown;
+            color: yellow;
+        }
+        
+        @keyframes slide {
+            from {
+                transform: scale(0.8);
+            }
+            to {
+                transform: scale(1);
+            }
+        }
