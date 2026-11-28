@@ -16,7 +16,7 @@ import Reveal from "./modal/Reveal";
 import {useEffect} from "react";
 import NotFound from "./pages/NotFound";
 import Portal from "./modal/Portal";
-import StuDash from "./component/StuDash";
+import TrackApplication from "./component/TrackApplication";
 // Mock Data for Kenfat Schools
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
@@ -162,7 +162,7 @@ uniforms: uniformFee,
           setToastMessage={setToastMessage}
         />
       )}
-{track && <StuDash setTrack={setTrack}/>}
+{track && <TrackApplication setTrack={setTrack}/>}
       {isPortalModalOpen && <Portal  setIsPortalModalOpen={setIsPortalModalOpen}/>}
 
       {isTourModalOpen && (
