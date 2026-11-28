@@ -1,5 +1,5 @@
 import React, {useState} from 'react'
-import { X,FileText ,CheckCircle2,Bell, InfoIcon} from "lucide-react";
+import { X,FileText ,CheckCircle2,Bell, InfoIcon, Copy, Download} from "lucide-react";
 import { submitAdmissionApplication } from "../lib/admissions";
 import Loading from '../component/Loading'
 const Aplication=React.memo(function Application({
@@ -29,7 +29,46 @@ const Aplication=React.memo(function Application({
  const [errorToast, setErrorToast] = useState(false);
  const [appId,setappId]=useState(null);
  const [trackingCode,setTrackingCode]=useState("");
+  const [copied, setCopied] = useState(false);
  
+  const copyReceipt = async () => {
+    const receipt = `Kenfat Schools Admission Receipt
+Student: ${applicantData.studentName}
+Application ID: ${appId}
+Tracking Code: ${trackingCode}
+
+Use both details to track the application at Kenfat Schools.
+Keep the tracking code private.`;
+    try {
+      await navigator.clipboard.writeText(receipt);
+      setCopied(true);
+      setError(null);
+    } catch {
+      setError("Copy was blocked by this browser. Please use the Download receipt button.");
+    }
+  };
+
+  const downloadReceipt = () => {
+    const receipt = `KENFAT SCHOOLS — ADMISSION TRACKING RECEIPT
+
+Student: ${applicantData.studentName}
+Parent/Guardian: ${applicantData.parentName}
+Application ID: ${appId}
+Private Tracking Code: ${trackingCode}
+
+Keep this receipt safe. You need both details to track your application.
+Do not share your private tracking code with anyone.`;
+    const file = new Blob([receipt], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Kenfat-Admission-${appId}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const handleApplication=async (e) =>
   { 
     e.preventDefault();
@@ -365,14 +404,25 @@ const Aplication=React.memo(function Application({
                   once received (Batch A)
                 </span>
               </div>
-              <div title="keep id safe" className="w-full flex flex-col justify-center text-center font-bold ">
-                <p className="uppercase py-2">Application ID:</p>{" "}
-                <span className="border w-full py-3 rounded-xl">{appId || "Generated after submission"}</span>
+              <div title="Keep your tracking details safe" className="w-full rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-left">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Your tracking details</p>
+                <div className="mt-3">
+                  <p className="text-[11px] font-bold uppercase text-slate-500">Application ID</p>
+                  <p className="mt-1 break-all rounded-lg border border-indigo-100 bg-white px-3 py-3 font-mono text-base font-black text-slate-900">{appId || "Generated after submission"}</p>
+                </div>
                 {trackingCode && (
-                  <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-left">
-                    <p className="font-bold text-emerald-800">Private tracking code — save it now</p>
-                    <p className="mt-1 break-all select-all font-mono text-sm">{trackingCode}</p>
-                    <p className="mt-2 text-[11px] text-emerald-800">You need both this code and your application ID to check status. The school cannot recover this code for you.</p>
+                  <div className="mt-3">
+                    <p className="text-[11px] font-bold uppercase text-slate-500">Private tracking code</p>
+                    <p className="mt-1 rounded-lg border border-emerald-200 bg-white px-3 py-3 font-mono text-lg font-black tracking-[0.16em] text-emerald-800">{trackingCode}</p>
+                    <p className="mt-2 text-[11px] leading-5 text-slate-600">Use both details to check your application. Keep the tracking code private.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button type="button" onClick={copyReceipt} className="flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-3 py-3 text-xs font-bold text-white hover:bg-indigo-800">
+                        <Copy size={15} /> {copied ? "Copied receipt" : "Copy both details"}
+                      </button>
+                      <button type="button" onClick={downloadReceipt} className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 py-3 text-xs font-bold text-indigo-800 hover:bg-indigo-100">
+                        <Download size={15} /> Download receipt
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
