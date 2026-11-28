@@ -2,8 +2,168 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // All admission reads and writes go through trusted callable Cloud Functions.
-    // The Admin SDK bypasses these client rules; browser clients cannot access records.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    function validApplicationCreate(applicationId) {
+      let data = request.resource.data;
+      let trackerPath = /databases/$(database)/documents/applicationTrackers/$(data.trackingLookupId);
+
+      return data.keys().hasOnly([
+          "applicationId",
+          "studentName",
+          "dob",
+          "gender",
+          "appliedCampus",
+          "appliedClass",
+          "parentName",
+          "parentEmail",
+          "parentPhone",
+          "address",
+          "trackingLookupId",
+          "status",
+          "createdAt",
+          "submittedAt",
+          "updatedAt"
+        ]) &&
+        data.keys().hasAll([
+          "applicationId",
+          "studentName",
+          "dob",
+          "gender",
+          "appliedCampus",
+          "appliedClass",
+          "parentName",
+          "parentEmail",
+          "parentPhone",
+          "address",
+          "trackingLookupId",
+          "status",
+          "createdAt",
+          "submittedAt",
+          "updatedAt"
+        ]) &&
+        applicationId.matches('^KNF-[0-9]{4}-[A-F0-9]{16}$') &&
+        data.applicationId == applicationId &&
+        data.studentName is string &&
+        data.studentName.size() > 0 &&
+        data.studentName.size() <= 120 &&
+        data.dob is string &&
+        data.dob.size() > 0 &&
+        data.dob.size() <= 20 &&
+        data.gender is string &&
+        data.gender.size() > 0 &&
+        data.gender.size() <= 20 &&
+        data.appliedCampus is string &&
+        data.appliedCampus.size() > 0 &&
+        data.appliedCampus.size() <= 80 &&
+        data.appliedClass is string &&
+        data.appliedClass.size() > 0 &&
+        data.appliedClass.size() <= 80 &&
+        data.parentName is string &&
+        data.parentName.size() > 0 &&
+        data.parentName.size() <= 120 &&
+        data.parentEmail is string &&
+        data.parentEmail.matches('^.+@.+[.].+$') &&
+        data.parentEmail.size() <= 160 &&
+        data.parentPhone is string &&
+        data.parentPhone.size() >= 7 &&
+        data.parentPhone.size() <= 30 &&
+        data.address is string &&
+        data.address.size() <= 300 &&
+        data.trackingLookupId is string &&
+        data.trackingLookupId.matches('^[a-f0-9]{64}$') &&
+        data.status == "pending" &&
+        data.createdAt == request.time &&
+        data.submittedAt == request.time &&
+        data.updatedAt == request.time &&
+        existsAfter(trackerPath) &&
+        getAfter(trackerPath).data.applicationId == applicationId;
+    }
+
+    function validTrackerCreate(trackerId) {
+      let data = request.resource.data;
+      let applicationPath = /databases/$(database)/documents/applications/$(data.applicationId);
+
+      return trackerId.matches('^[a-f0-9]{64}$') &&
+        data.keys().hasOnly([
+          "applicationId",
+          "studentName",
+          "appliedCampus",
+          "appliedClass",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ]) &&
+        data.keys().hasAll([
+          "applicationId",
+          "studentName",
+          "appliedCampus",
+          "appliedClass",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ]) &&
+        data.applicationId is string &&
+        data.applicationId.matches('^KNF-[0-9]{4}-[A-F0-9]{16}$') &&
+        data.studentName is string &&
+        data.studentName.size() > 0 &&
+        data.studentName.size() <= 120 &&
+        data.appliedCampus is string &&
+        data.appliedCampus.size() > 0 &&
+        data.appliedCampus.size() <= 80 &&
+        data.appliedClass is string &&
+        data.appliedClass.size() > 0 &&
+        data.appliedClass.size() <= 80 &&
+        data.status == "pending" &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time &&
+        data.messages is list &&
+        data.messages.size() == 0 &&
+        existsAfter(applicationPath) &&
+        getAfter(applicationPath).data.trackingLookupId == trackerId;
+    }
+
+    match /applications/{applicationId} {
+      // Public form submissions can only create a new, validated pending record.
+      allow create: if validApplicationCreate(applicationId);
+
+      // All application PII is private to accounts carrying the admin custom claim.
+      allow get, list: if isAdmin();
+
+      // Admins may change only status and update time; applicant details stay immutable.
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "updatedAt"]) &&
+        request.resource.data.status in ["pending", "approved", "rejected"] &&
+        request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /applicationTrackers/{trackerId} {
+      // Parents can only perform a direct lookup using their unguessable private code.
+      // Collection listing and all parent writes are denied.
+      allow get: if trackerId.matches('^[a-f0-9]{64}$');
+      allow list: if false;
+      allow create: if validTrackerCreate(trackerId);
+
+      // Only administrators can publish status changes and school messages.
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "updatedAt", "messages"]) &&
+        request.resource.data.status in ["pending", "approved", "rejected"] &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.messages is list &&
+        request.resource.data.messages.size() <= 20;
+
+      allow delete: if false;
+    }
+
+    // No other collection is accessible from browser clients.
     match /{document=**} {
       allow read, write: if false;
     }
