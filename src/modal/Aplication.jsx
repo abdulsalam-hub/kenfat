@@ -1,7 +1,7 @@
 import React, {useState} from 'react'
 import { X,FileText ,CheckCircle2,Bell, InfoIcon} from "lucide-react";
-import { setDoc,doc, serverTimestamp } from "firebase/firestore";
-import {db} from '../config/firebase';
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../config/firebase";
 import Loading from '../component/Loading'
 const Aplication=React.memo(function Application({
   setIsApplyModalOpen,
@@ -15,9 +15,7 @@ const Aplication=React.memo(function Application({
  
 
   const [applyStep,setApplyStep]=React.useState(1);
-   const rand = `KNF-${date}-${Math.floor(1000 + Math.random() * 9000)}`;
   const [applicantData, setApplicantData] = React.useState({
-    applicationId: rand,
     studentName: "",
     dob: "",
     gender: "Male",
@@ -27,22 +25,21 @@ const Aplication=React.memo(function Application({
     parentEmail: "",
     parentPhone: "",
     address: "",
-    status: "pending",
-    createdAt:serverTimestamp()
   });
-  console.log(rand);
   const [error,setError]=useState(null)
  const [errorToast, setErrorToast] = useState(false);
- const [appId,setappId]=useState(null)
+ const [appId,setappId]=useState(null);
+ const [trackingCode,setTrackingCode]=useState("");
  
   const handleApplication=async (e) =>
   { 
     e.preventDefault();
     setLoading(true)
     try {
-     await setDoc(doc(db,"applications",applicantData.applicationId),applicantData);
-     
- ;    setappId(applicantData.applicationId)
+     const submit = httpsCallable(functions, "submitApplication");
+     const response = await submit(applicantData);
+     setappId(response.data.applicationId);
+     setTrackingCode(response.data.trackingCode);
       // setIsApplyModal;Open(false);
       setToastMessage(true);
   } catch(error) {
@@ -60,6 +57,7 @@ const Aplication=React.memo(function Application({
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <form className="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl relative my-8 animate-in fade-in zoom-in-95 duration-200">
         <button
+          type="button"
           onClick={() => setIsApplyModalOpen(false)}
           className="absolute cursor-pointer md:top-5 top-1 right-0 md:right-5 p-2 text-slate-400 hover:text-slate-800 rounded-full hover:bg-slate-100"
         >
@@ -210,6 +208,7 @@ const Aplication=React.memo(function Application({
               </div>
             </div>
             <button
+              type="button"
               onClick={() => {
                 if (!applicantData.studentName || !applicantData.appliedClass) {
                   setError("student's name or intended class not filled.");
@@ -308,12 +307,14 @@ const Aplication=React.memo(function Application({
             </div>
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={() => setApplyStep(1)}
                 className="w-1/3 py-3.5 cursor-pointer bg-slate-100 text-slate-700 font-bold rounded-xl text-sm"
               >
                 &larr; Back
               </button>
               <button
+                type="button"
                 onClick={() => {
                   if (
                     !applicantData.parentEmail ||
@@ -371,9 +372,14 @@ const Aplication=React.memo(function Application({
               </div>
               <div title="keep id safe" className="w-full flex flex-col justify-center text-center font-bold ">
                 <p className="uppercase  py-2">application Id :</p>{" "}
-                <span className="border w-full py-3 rounded-xl  ">
-                  {appId}
-                </span>
+                <span className="border w-full py-3 rounded-xl">{appId || "Generated after submission"}</span>
+                {trackingCode && (
+                  <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-left">
+                    <p className="font-bold text-emerald-800">Private tracking code — save it now</p>
+                    <p className="mt-1 break-all select-all font-mono text-sm">{trackingCode}</p>
+                    <p className="mt-2 text-[11px] text-emerald-800">You need both this code and your application ID to check status. The school cannot recover this code for you.</p>
+                  </div>
+                )}
               </div>
             </div>
             <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
@@ -381,24 +387,24 @@ const Aplication=React.memo(function Application({
                 <Bell className="w-4 h-4 text-amber-600" /> Free Application
               </p>
               <p className="mt-1">
-                Upon submission,approval & interview feedback will be sent to
-                your email.
+                After submission, keep your application ID and private tracking code. Use them to check your application status without logging in.
               </p>
             </div>
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={() => setApplyStep(2)}
                 className="w-1/3 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm"
               >
                 &larr; Back
               </button>
               <button
-                disabled={loading}
+                disabled={loading || Boolean(appId)}
                 type="submit"
                 onClick={ handleApplication }
                 className="w-2/3 cursor-pointer py-3.5 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 flex items-center justify-center gap-2"
               >
-                <CheckCircle2 className="w-4 h-4" /> {!loading ? "Submit Application": "submitting..."}
+                <CheckCircle2 className="w-4 h-4" /> {appId ? "Application Submitted" : !loading ? "Submit Application" : "Submitting..."}
               </button>
             </div>
           </div>
