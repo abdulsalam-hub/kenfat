@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { signOut } from "firebase/auth";
-import { httpsCallable } from "firebase/functions";
-import { auth, functions } from "../config/firebase";
+import { auth } from "../config/firebase";
+import {
+  changeAdmissionStatus,
+  fetchAdmissionApplications,
+} from "../lib/admissions";
 import Loading from "./Loading";
 import { ArrowLeftIcon, DatabaseZapIcon, LogOutIcon, Search, RefreshCw } from "lucide-react";
 
@@ -17,9 +20,8 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
     setLoading(true);
     setError("");
     try {
-      const listApplications = httpsCallable(functions, "listApplications");
-      const response = await listApplications();
-      setApplications(response.data.applications || []);
+      const records = await fetchAdmissionApplications();
+      setApplications(records);
     } catch (err) {
       console.error("Unable to load applications:", err);
       setError(err.message || "Unable to load applications. Please refresh and try again.");
@@ -49,8 +51,7 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
     setUpdatingId(applicationId);
     setError("");
     try {
-      const updateApplicationStatus = httpsCallable(functions, "updateApplicationStatus");
-      await updateApplicationStatus({ applicationId, status: nextStatus });
+      await changeAdmissionStatus(applicationId, nextStatus);
       await loadApplications();
     } catch (err) {
       console.error("Unable to update application:", err);
