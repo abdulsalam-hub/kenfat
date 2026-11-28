@@ -9,7 +9,6 @@ import {
 } from "firebase/firestore";
 
 const allowedStatuses = ["pending", "approved", "rejected"];
-
 const cleanText = (value, maxLength = 200) =>
   typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 
@@ -17,6 +16,20 @@ function randomHex(byteLength = 32) {
   const bytes = new Uint8Array(byteLength);
   globalThis.crypto.getRandomValues(bytes);
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// New tracking codes are short, case-insensitive, and generated with browser crypto.
+function randomTrackingCode(length = 8) {
+  const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
+function randomApplicationNumber(length = 8) {
+  const bytes = new Uint8Array(length);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => String(byte % 10)).join("");
 }
 
 async function createTrackingLookupId(applicationId, trackingCode) {
@@ -30,9 +43,7 @@ async function createTrackingLookupId(applicationId, trackingCode) {
 }
 
 function toIso(value) {
-  if (value && typeof value.toDate === "function") {
-    return value.toDate().toISOString();
-  }
+  if (value && typeof value.toDate === "function") return value.toDate().toISOString();
   if (value instanceof Date) return value.toISOString();
   return typeof value === "string" ? value : null;
 }
@@ -44,8 +55,9 @@ function toMillis(value) {
 }
 
 /**
- * Parents submit directly to Firestore on the Spark plan.
- * The application and its private tracking record are written atomically.
+ * Public parent submission for the Firebase Spark plan.
+ * A short, easy-to-read ID and an 8-character private code are issued.
+ * Both application and tracker records are committed atomically.
  */
 export async function submitAdmissionApplication(input) {
   const application = {
@@ -61,35 +73,24 @@ export async function submitAdmissionApplication(input) {
   };
 
   const required = [
-    "studentName",
-    "dob",
-    "gender",
-    "appliedCampus",
-    "appliedClass",
-    "parentName",
-    "parentEmail",
-    "parentPhone",
+    "studentName", "dob", "gender", "appliedCampus",
+    "appliedClass", "parentName", "parentEmail", "parentPhone",
   ];
 
   if (required.some((field) => !application[field])) {
     throw new Error("Please complete all required application fields.");
   }
-
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(application.parentEmail)) {
     throw new Error("Enter a valid parent email address.");
   }
-
   if (application.parentPhone.replace(/\D/g, "").length < 7) {
     throw new Error("Enter a valid parent phone number.");
   }
 
   const year = new Date().getFullYear();
-  const applicationId = `KNF-${year}-${randomHex(8).toUpperCase()}`;
-  const trackingCode = randomHex(32);
-  const trackingLookupId = await createTrackingLookupId(
-    applicationId,
-    trackingCode
-  );
+  const applicationId = `KNF-${year}-${randomApplicationNumber(8)}`;
+  const trackingCode = randomTrackingCode(8);
+  const trackingLookupId = await createTrackingLookupId(applicationId, trackingCode);
 
   const createdAt = serverTimestamp();
   const applicationRef = doc(db, "applications", applicationId);
@@ -125,22 +126,22 @@ export async function submitAdmissionApplication(input) {
 }
 
 /**
- * The tracking document ID is a SHA-256 digest of the application ID and
- * the random private code. Only a direct document lookup is permitted.
+ * Accept both new short credentials and older long credentials already issued.
  */
 export async function trackAdmissionApplication(applicationId, trackingCode) {
   const cleanId = cleanText(applicationId, 40).toUpperCase();
   const cleanCode = cleanText(trackingCode, 100).toLowerCase();
+  const validNewId = /^KNF-[0-9]{4}-[0-9]{8}$/.test(cleanId);
+  const validLegacyId = /^KNF-[0-9]{4}-[A-F0-9]{16}$/.test(cleanId);
+  const validNewCode = /^[a-z0-9]{8}$/.test(cleanCode);
+  const validLegacyCode = /^[a-f0-9]{64}$/.test(cleanCode);
 
-  if (!/^KNF-[0-9]{4}-[A-F0-9]{16}$/.test(cleanId) ||
-      !/^[a-f0-9]{64}$/.test(cleanCode)) {
-    throw new Error("Enter the application ID and the 64-character tracking code you received.");
+  if (!(validNewId || validLegacyId) || !(validNewCode || validLegacyCode)) {
+    throw new Error("Enter the application ID and private tracking code provided by the school.");
   }
 
   const trackingLookupId = await createTrackingLookupId(cleanId, cleanCode);
-  const trackerSnapshot = await getDoc(
-    doc(db, "applicationTrackers", trackingLookupId)
-  );
+  const trackerSnapshot = await getDoc(doc(db, "applicationTrackers", trackingLookupId));
 
   if (!trackerSnapshot.exists()) {
     throw new Error("We could not verify those tracking details. Check the ID and private code.");
@@ -170,10 +171,9 @@ export async function trackAdmissionApplication(applicationId, trackingCode) {
   };
 }
 
-/** Only an authenticated administrator can list the private application records. */
+/** Only Firebase users carrying the admin custom claim can list private records. */
 export async function fetchAdmissionApplications() {
   const snapshot = await getDocs(collection(db, "applications"));
-
   const applications = snapshot.docs.map((document) => {
     const data = document.data();
     const safeData = { ...data };
@@ -192,62 +192,43 @@ export async function fetchAdmissionApplications() {
   return applications;
 }
 
-/** Admin-only status update, enforced both here and in Firestore Security Rules. */
+/** Admin-only status update; Firestore rules independently enforce the claim. */
 export async function changeAdmissionStatus(applicationId, nextStatus) {
   if (!allowedStatuses.includes(nextStatus)) {
     throw new Error("Select a valid application status.");
   }
 
   const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error("Please sign in to the management account again.");
-  }
+  if (!currentUser) throw new Error("Please sign in to the management account again.");
 
   const token = await currentUser.getIdTokenResult();
-  if (token.claims.admin !== true) {
-    throw new Error("Management access is required.");
-  }
+  if (token.claims.admin !== true) throw new Error("Management access is required.");
 
   const cleanId = cleanText(applicationId, 40).toUpperCase();
   const applicationRef = doc(db, "applications", cleanId);
   const applicationSnapshot = await getDoc(applicationRef);
-
-  if (!applicationSnapshot.exists()) {
-    throw new Error("Application not found.");
-  }
+  if (!applicationSnapshot.exists()) throw new Error("Application not found.");
 
   const application = applicationSnapshot.data();
   if (application.status === nextStatus) return;
 
   const updatedAt = serverTimestamp();
   const batch = writeBatch(db);
-  batch.update(applicationRef, {
-    status: nextStatus,
-    updatedAt,
-  });
+  batch.update(applicationRef, { status: nextStatus, updatedAt });
 
   if (typeof application.trackingLookupId === "string") {
-    const trackerRef = doc(
-      db,
-      "applicationTrackers",
-      application.trackingLookupId
-    );
+    const trackerRef = doc(db, "applicationTrackers", application.trackingLookupId);
     const trackerSnapshot = await getDoc(trackerRef);
 
     if (trackerSnapshot.exists()) {
       const tracker = trackerSnapshot.data();
-      const updates = {
-        status: nextStatus,
-        updatedAt,
-      };
+      const updates = { status: nextStatus, updatedAt };
 
       if (nextStatus === "approved" || nextStatus === "rejected") {
         const approved = nextStatus === "approved";
         const message = {
           id: randomHex(8),
-          title: approved
-            ? "Admission application approved"
-            : "Admission application update",
+          title: approved ? "Admission application approved" : "Admission application update",
           body: approved
             ? "Congratulations! Your child's admission application has been approved. Please contact the school for the next steps."
             : "Your child's admission application was not approved. Please contact the school for further information.",
