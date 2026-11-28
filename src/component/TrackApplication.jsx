@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { httpsCallable } from "firebase/functions";
 import { ArrowLeft, SearchCheck, ShieldCheck, Clock3, CheckCircle2, XCircle } from "lucide-react";
-import { functions } from "../config/firebase";
+import { trackAdmissionApplication } from "../lib/admissions";
 
 const TrackApplication = ({ setTrack }) => {
   const [applicationId, setApplicationId] = useState("");
@@ -11,14 +10,13 @@ const TrackApplication = ({ setTrack }) => {
   const [result, setResult] = useState(null);
 
   const handleTrack = async (event) => {
-    event.preventDefault();
+    event?.preventDefault();
     setLoading(true);
     setError("");
     setResult(null);
     try {
-      const trackApplication = httpsCallable(functions, "trackApplication");
-      const response = await trackApplication({ applicationId, trackingCode });
-      setResult(response.data);
+      const response = await trackAdmissionApplication(applicationId, trackingCode);
+      setResult(response);
     } catch (err) {
       setError(err.message || "We could not verify your tracking details.");
     } finally {
@@ -47,11 +45,11 @@ const TrackApplication = ({ setTrack }) => {
         <form onSubmit={handleTrack} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-bold uppercase text-slate-700">Application ID</label>
-            <input required value={applicationId} onChange={(event) => setApplicationId(event.target.value.toUpperCase())} placeholder="KNF-2026-XXXXXXXXXX" className="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
+            <input required value={applicationId} onChange={(event) => setApplicationId(event.target.value.toUpperCase())} placeholder="KNF-2026-XXXXXXXXXXXXXXXX" className="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold uppercase text-slate-700">Private tracking code</label>
-            <input required value={trackingCode} onChange={(event) => setTrackingCode(event.target.value.trim())} placeholder="Paste your private tracking code" className="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
+            <input required maxLength={64} value={trackingCode} onChange={(event) => setTrackingCode(event.target.value.trim().toLowerCase())} placeholder="64-character private tracking code" className="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:ring-2 focus:ring-indigo-600" />
           </div>
           {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <button disabled={loading} type="submit" className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 py-3.5 font-bold text-white hover:bg-indigo-800 disabled:opacity-60">
@@ -85,7 +83,7 @@ const TrackApplication = ({ setTrack }) => {
                 </article>
               )) : <p className="text-sm text-slate-500">There are no new messages from the school yet.</p>}
             </div>
-            <button onClick={handleTrack} className="text-sm font-semibold text-indigo-700 underline">Refresh status and messages</button>
+            <button type="button" onClick={() => handleTrack()} className="text-sm font-semibold text-indigo-700 underline">Refresh status and messages</button>
           </div>
         )}
         <p className="mt-5 text-[11px] text-slate-500">Keep your tracking code private. Anyone with both tracking details may be able to view this application's limited status information.</p>
