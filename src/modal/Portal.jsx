@@ -18,12 +18,8 @@ const Portal = ({ setIsPortalModalOpen }) => {
       }
       try {
         const tokenResult = await user.getIdTokenResult(true);
-        if (tokenResult.claims.admin === true) {
-          setIsAdmin(true);
-        } else {
-          setIsAdmin(false);
-          await signOut(auth);
-        }
+        setIsAdmin(tokenResult.claims.admin === true);
+        if (tokenResult.claims.admin !== true) await signOut(auth);
       } catch (error) {
         console.error("Unable to verify management access:", error);
         setIsAdmin(false);
@@ -36,10 +32,10 @@ const Portal = ({ setIsPortalModalOpen }) => {
   }, []);
 
   return (
-    <div className="fixed overflow-hidden inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl p-6 md:p-8 shadow-2xl relative">
+    <div className={`fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex ${isAdmin ? "items-stretch justify-stretch p-0" : "items-center justify-center p-4"}`}>
+      <div className={isAdmin ? "min-h-screen w-full" : "relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl md:p-8"}>
         {checking ? (
-          <Loading />
+          <div className="grid min-h-64 place-items-center"><Loading /></div>
         ) : isAdmin ? (
           <AdminDash setIsPortalModalOpen={setIsPortalModalOpen} />
         ) : (
