@@ -1,7 +1,6 @@
 import React, {useState} from 'react'
 import { X,FileText ,CheckCircle2,Bell, InfoIcon} from "lucide-react";
-import { httpsCallable } from "firebase/functions";
-import { functions } from "../config/firebase";
+import { submitAdmissionApplication } from "../lib/admissions";
 import Loading from '../component/Loading'
 const Aplication=React.memo(function Application({
   setIsApplyModalOpen,
@@ -36,15 +35,14 @@ const Aplication=React.memo(function Application({
     e.preventDefault();
     setLoading(true)
     try {
-     const submit = httpsCallable(functions, "submitApplication");
-     const response = await submit(applicantData);
-     setappId(response.data.applicationId);
-     setTrackingCode(response.data.trackingCode);
-      // setIsApplyModal;Open(false);
+     const response = await submitAdmissionApplication(applicantData);
+     setappId(response.applicationId);
+     setTrackingCode(response.trackingCode);
+      // Keep the form open so parents can save the tracking details.
       setToastMessage(true);
   } catch(error) {
-      console.log(error.code)
-      alert(error);
+      console.log(error.code || error.message)
+      setError(error.message || "Application could not be submitted. Please try again.");
       setErrorToast(true)
     } finally {
       setLoading(false)
@@ -113,41 +111,41 @@ const Aplication=React.memo(function Application({
                 placeholder="Surname First, Other Names"
                 className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-600 focus:outline-none"
               />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  value={applicantData.dob}
-                  onChange={(e) =>
-                    setApplicantData({
-                      ...applicantData,
-                      dob: e.target.value
-                    })
-                  }
-                  className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Gender
-                </label>
-                <select
-                  value={applicantData.gender}
-                  onChange={(e) =>
-                    setApplicantData({
-                      ...applicantData,
-                      gender: e.target.value
-                    })
-                  }
-                  className="w-full p-3 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-                >
-                  <option>Male</option>
-                  <option>Female</option>
-                </select>
+              <div className="grid grid-cols-2 gap-4 mt-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Date of Birth
+                  </label>
+                  <input
+                    type="date"
+                    value={applicantData.dob}
+                    onChange={(e) =>
+                      setApplicantData({
+                        ...applicantData,
+                        dob: e.target.value
+                      })
+                    }
+                    className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Gender
+                  </label>
+                  <select
+                    value={applicantData.gender}
+                    onChange={(e) =>
+                      setApplicantData({
+                        ...applicantData,
+                        gender: e.target.value
+                      })
+                    }
+                    className="w-full p-3 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+                  >
+                    <option>Male</option>
+                    <option>Female</option>
+                  </select>
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -185,14 +183,14 @@ const Aplication=React.memo(function Application({
                 >
                   <optgroup label="Nusery">
                     <option value="Nursery 1">Nusery 1</option>
-                    <option value="Nursery 2">Nusery 2</option>
+                    <option value="Nursery 2">Nursery 2</option>
                   </optgroup>
                   <optgroup label="primary">
                     <option value="basic 1">Basic 1</option>
                     <option value="basic 2">basic 2</option>
-                    <option value="basic 3">Basic 3</option>
+                    <option value="Basic 3">Basic 3</option>
                     <option value="basic 4">Basic 4</option>
-                    <option value="basic 5">Basic 5</option>
+                    <option value="Basic 5">Basic 5</option>
                   </optgroup>
                   <optgroup label="junior secondary school">
                     <option value="Jss 1">Jss 1</option>
@@ -210,9 +208,8 @@ const Aplication=React.memo(function Application({
             <button
               type="button"
               onClick={() => {
-                if (!applicantData.studentName || !applicantData.appliedClass) {
-                  setError("student's name or intended class not filled.");
-
+                if (!applicantData.studentName || !applicantData.appliedClass || !applicantData.dob) {
+                  setError("Student name, date of birth or intended class is missing.");
                   return;
                 }
 
@@ -247,7 +244,7 @@ const Aplication=React.memo(function Application({
                   })
                 }
                 placeholder="Full Name"
-                className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-yellow-300 focus:outline-none"
+                className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-600 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -282,7 +279,7 @@ const Aplication=React.memo(function Application({
                     })
                   }
                   minLength={3}
-                  maxLength={12}
+                  maxLength={30}
                   placeholder="08012345678"
                   className="w-full p-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-yellow-300 focus:outline-none"
                 />
@@ -316,11 +313,8 @@ const Aplication=React.memo(function Application({
               <button
                 type="button"
                 onClick={() => {
-                  if (
-                    !applicantData.parentEmail ||
-                    !applicantData.parentPhone
-                  ) {
-                    setError("Email or Phone Number has not been filled.");
+                  if (!applicantData.parentName || !applicantData.parentEmail || !applicantData.parentPhone) {
+                    setError("Parent name, email or phone number has not been filled.");
                     return;
                   }
                   setError(null);
@@ -339,6 +333,7 @@ const Aplication=React.memo(function Application({
             <h4 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider">
               Step 3: Application Summary
             </h4>
+            {error != null && <ErrorBox error={error} />}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs space-y-2">
               <div className="flex justify-between">
                 <span className="text-slate-500">Applicant:</span>{" "}
@@ -371,7 +366,7 @@ const Aplication=React.memo(function Application({
                 </span>
               </div>
               <div title="keep id safe" className="w-full flex flex-col justify-center text-center font-bold ">
-                <p className="uppercase  py-2">application Id :</p>{" "}
+                <p className="uppercase py-2">Application ID:</p>{" "}
                 <span className="border w-full py-3 rounded-xl">{appId || "Generated after submission"}</span>
                 {trackingCode && (
                   <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-left">
@@ -393,16 +388,17 @@ const Aplication=React.memo(function Application({
             <div className="flex gap-3">
               <button
                 type="button"
+                disabled={Boolean(appId)}
                 onClick={() => setApplyStep(2)}
-                className="w-1/3 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm"
+                className="w-1/3 py-3.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm disabled:opacity-50"
               >
                 &larr; Back
               </button>
               <button
                 disabled={loading || Boolean(appId)}
                 type="submit"
-                onClick={ handleApplication }
-                className="w-2/3 cursor-pointer py-3.5 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 flex items-center justify-center gap-2"
+                onClick={handleApplication}
+                className="w-2/3 cursor-pointer py-3.5 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" /> {appId ? "Application Submitted" : !loading ? "Submit Application" : "Submitting..."}
               </button>
@@ -416,6 +412,7 @@ const Aplication=React.memo(function Application({
 });
  
 export default Aplication;
+
 const ErrorBox=({error}) =>
 {
   return (
@@ -423,9 +420,7 @@ const ErrorBox=({error}) =>
       <div className=" border-b-red-500 w-full p-2 capitalize bg-orange-100 rounded-full my-2 flex items-center  text-amber-500 font-bold font-mono ">
         <InfoIcon className="text-amber-600 fill-amber-50 size-8" />
         <div>
-          <p className="text-[0.7rem
-          font-bold text-center">{error}</p>
-         
+          <p className="text-[0.7rem] font-bold text-center">{error}</p>
         </div>
       </div>
     </>
@@ -436,12 +431,11 @@ const ErrorApllication=() =>
 {
   return (
     <>
-      <div className="absolute top-24 transition-transform duration-150 mx-auto max-w-full w-auto border-b border-b-red-500 z-50  p-2 capitalize bg-amber-50 rounded-xl my-2 flex items-center gap-x-3 text-orange-600 font-bold font-mono ">
+      <div className="absolute top-24 transition-transform duration-150 mx-auto max-w-full w-auto border-b border-b-red-500 z-50 p-2 capitalize bg-amber-50 rounded-xl my-2 flex items-center gap-x-3 text-orange-600 font-bold font-mono ">
         <InfoIcon className="text-amber-600 fill-amber-50 size-8" />
         <div>
-          <p className="text-[0.5rem] font-bold text-center">Apllication not submitted successfully! </p>
-          <span className="text-center uppercase mx-auto w-full flex justify-center">pls try again</span>
-         
+          <p className="text-[0.5rem] font-bold text-center">Application not submitted successfully!</p>
+          <span className="text-center uppercase mx-auto w-full flex justify-center">Please try again</span>
         </div>
       </div>
     </>
