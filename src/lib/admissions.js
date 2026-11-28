@@ -5,7 +5,6 @@ import {
   getDoc,
   getDocs,
   serverTimestamp,
-  updateDoc,
   writeBatch,
 } from "firebase/firestore";
 
@@ -177,7 +176,8 @@ export async function fetchAdmissionApplications() {
 
   const applications = snapshot.docs.map((document) => {
     const data = document.data();
-    const { trackingCodeHash, ...safeData } = data;
+    const safeData = { ...data };
+    delete safeData.trackingCodeHash;
 
     return {
       ...safeData,
