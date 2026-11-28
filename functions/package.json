@@ -1,6 +1,6 @@
 {
   "name": "functions",
-  "description": "Cloud Functions for Firebase",
+  "description": "Optional Cloud Functions backend (not deployed on the Spark plan)",
   "scripts": {
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint --no-eslintrc --env es6,node --parser-options '{\"ecmaVersion\":2020}' .",
     "serve": "firebase emulators:start --only functions",
@@ -10,7 +10,7 @@
     "logs": "firebase functions:log"
   },
   "engines": {
-    "node": "26"
+    "node": "22"
   },
   "main": "index.js",
   "dependencies": {
