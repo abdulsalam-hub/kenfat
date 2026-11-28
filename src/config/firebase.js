@@ -10,6 +10,7 @@ import {
 //import { getAnalytics } from "firebase/analytics";
 
 import { getFirestore } from "firebase/firestore";
+import { getFunctions } from "firebase/functions";
 const firebaseConfig = {
     apiKey: "AIzaSyCws0ub_OWIu2EhMJlDs3wfBKmYJT5kg8M",
     authDomain: "kenfat-schools.firebaseapp.com",
@@ -26,6 +27,7 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
 export const db = getFirestore(app);
+export const functions = getFunctions(app, "us-central1");
 export const appCheck = initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider("6Ld-OgouAAAAANt-EgfE-Cf_M9_pt6qIslmhj5VD"),
     isTokenAutoRefreshEnabled: true // Set to true to allow auto-refresh.
