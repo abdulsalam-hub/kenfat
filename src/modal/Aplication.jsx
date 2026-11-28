@@ -1,7 +1,7 @@
 import React, {useState} from 'react'
 import { X,FileText ,CheckCircle2,Bell, InfoIcon} from "lucide-react";
-import { setDoc,doc, serverTimestamp } from "firebase/firestore";
-import {db} from '../config/firebase';
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../config/firebase";
 import Loading from '../component/Loading'
 const Aplication=React.memo(function Application({
   setIsApplyModalOpen,
@@ -15,9 +15,7 @@ const Aplication=React.memo(function Application({
  
 
   const [applyStep,setApplyStep]=React.useState(1);
-   const rand = `KNF-${date}-${Math.floor(1000 + Math.random() * 9000)}`;
   const [applicantData, setApplicantData] = React.useState({
-    applicationId: rand,
     studentName: "",
     dob: "",
     gender: "Male",
@@ -27,22 +25,21 @@ const Aplication=React.memo(function Application({
     parentEmail: "",
     parentPhone: "",
     address: "",
-    status: "pending",
-    createdAt:serverTimestamp()
   });
-  console.log(rand);
   const [error,setError]=useState(null)
  const [errorToast, setErrorToast] = useState(false);
- const [appId,setappId]=useState(null)
+ const [appId,setappId]=useState(null);
+ const [trackingCode,setTrackingCode]=useState("");
  
   const handleApplication=async (e) =>
   { 
     e.preventDefault();
     setLoading(true)
     try {
-     await setDoc(doc(db,"applications",applicantData.applicationId),applicantData);
-     
- ;    setappId(applicantData.applicationId)
+     const submit = httpsCallable(functions, "submitApplication");
+     const response = await submit(applicantData);
+     setappId(response.data.applicationId);
+     setTrackingCode(response.data.trackingCode);
       // setIsApplyModal;Open(false);
       setToastMessage(true);
   } catch(error) {
@@ -371,9 +368,14 @@ const Aplication=React.memo(function Application({
               </div>
               <div title="keep id safe" className="w-full flex flex-col justify-center text-center font-bold ">
                 <p className="uppercase  py-2">application Id :</p>{" "}
-                <span className="border w-full py-3 rounded-xl  ">
-                  {appId}
-                </span>
+                <span className="border w-full py-3 rounded-xl">{appId || "Generated after submission"}</span>
+                {trackingCode && (
+                  <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-left">
+                    <p className="font-bold text-emerald-800">Private tracking code — save it now</p>
+                    <p className="mt-1 break-all select-all font-mono text-sm">{trackingCode}</p>
+                    <p className="mt-2 text-[11px] text-emerald-800">You need both this code and your application ID to check status. The school cannot recover this code for you.</p>
+                  </div>
+                )}
               </div>
             </div>
             <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
@@ -381,8 +383,7 @@ const Aplication=React.memo(function Application({
                 <Bell className="w-4 h-4 text-amber-600" /> Free Application
               </p>
               <p className="mt-1">
-                Upon submission,approval & interview feedback will be sent to
-                your email.
+                After submission, keep your application ID and private tracking code. Use them to check your application status without logging in.
               </p>
             </div>
             <div className="flex gap-3">
