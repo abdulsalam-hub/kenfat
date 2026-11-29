@@ -27,11 +27,11 @@ const SCHOOL_DESCRIPTION =
   "Kenfat Schools in Labora, Ibeju-Lekki, Lagos provides nursery, primary and secondary education focused on academic excellence, good character and practical learning.";
 
 const Seo = ({ title, description }) => {
-  const pageKey = (title || "home").trim().toLowerCase().replace(/\\s+/g, " ");
+  const pageKey = (title || "home").trim().toLowerCase().replace(/\s+/g, " ");
   const pagePath = PAGE_PATHS[pageKey] || (typeof window !== "undefined" ? window.location.pathname : "/");
   const canonicalUrl = new URL(pagePath, SITE_URL).toString();
   const pageTitle = PAGE_TITLES[pageKey] || `${title || "Kenfat Schools"} | Kenfat Schools, Ibeju-Lekki, Lagos`;
-  const plainDescription = (description || SCHOOL_DESCRIPTION).replace(/\\s+/g, " ").trim();
+  const plainDescription = (description || SCHOOL_DESCRIPTION).replace(/\s+/g, " ").trim();
   const metaDescription = plainDescription.length > 160
     ? `${plainDescription.slice(0, 157).trimEnd()}...`
     : plainDescription;
