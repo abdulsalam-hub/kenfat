@@ -171,6 +171,46 @@ export async function trackAdmissionApplication(applicationId, trackingCode) {
   };
 }
 
+/** Rotate a parent's private tracking code; the application ID remains unchanged. */
+export async function resetAdmissionTrackingCredentials(applicationId) {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error("Please sign in to the management account again.");
+  const token = await currentUser.getIdTokenResult(true);
+  if (token.claims.admin !== true) throw new Error("Management access is required.");
+  const cleanId = cleanText(applicationId, 40).toUpperCase();
+  const applicationRef = doc(db, "applications", cleanId);
+  const applicationSnapshot = await getDoc(applicationRef);
+  if (!applicationSnapshot.exists()) throw new Error("Application not found.");
+  const application = applicationSnapshot.data();
+  const oldLookupId = application.trackingLookupId;
+  if (typeof oldLookupId !== "string" || !/^[a-f0-9]{64}$/.test(oldLookupId)) {
+    throw new Error("This application does not have a resettable tracking record.");
+  }
+  const oldTrackerRef = doc(db, "applicationTrackers", oldLookupId);
+  const oldTrackerSnapshot = await getDoc(oldTrackerRef);
+  if (!oldTrackerSnapshot.exists()) throw new Error("The existing tracking record could not be found.");
+  const trackingCode = randomTrackingCode(8);
+  const newLookupId = await createTrackingLookupId(cleanId, trackingCode);
+  const newTrackerRef = doc(db, "applicationTrackers", newLookupId);
+  const updatedAt = serverTimestamp();
+  const tracker = oldTrackerSnapshot.data();
+  const batch = writeBatch(db);
+  batch.delete(oldTrackerRef);
+  batch.set(newTrackerRef, {
+    applicationId: cleanId,
+    studentName: tracker.studentName || application.studentName || "",
+    appliedCampus: tracker.appliedCampus || application.appliedCampus || "",
+    appliedClass: tracker.appliedClass || application.appliedClass || "",
+    status: tracker.status || application.status || "pending",
+    createdAt: tracker.createdAt || updatedAt,
+    updatedAt,
+    messages: Array.isArray(tracker.messages) ? tracker.messages : [],
+  });
+  batch.update(applicationRef, { trackingLookupId: newLookupId, updatedAt });
+  await batch.commit();
+  return { applicationId: cleanId, trackingCode };
+}
+
 /** Only Firebase users carrying the admin custom claim can list private records. */
 export async function fetchAdmissionApplications() {
   const snapshot = await getDocs(collection(db, "applications"));
