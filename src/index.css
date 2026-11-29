@@ -1,37 +1,88 @@
-        @import "tailwindcss";
-        .reveal {
-            animation: slide linear ease-in-out;
-            background-image: linear-gradient(to top, yellow, brown);
-            border-top-right-radius: 85px;
-            border-top-left-radius: 10px;
-        }
-        
-        @supports (animation-timeline: view()) {
-            .reveal {
-                animation-timeline: view();
-            }
-        }
-        
-        @supports (animation-range: entry 0% entry 100%) {
-            .reveal {
-                animation-range: entry 0% entry 100%;
-            }
-        }
-        
-        @view-transition {
-            navigation: auto;
-        }
-        
-         ::selection {
-            background-color: brown;
-            color: yellow;
-        }
-        
-        @keyframes slide {
-            from {
-                transform: scale(0.8);
-            }
-            to {
-                transform: scale(1);
-            }
-        }
+@import "tailwindcss";
+
+.reveal {
+  animation: slide linear ease-in-out;
+  background-image: linear-gradient(to top, yellow, brown);
+  border-top-right-radius: 85px;
+  border-top-left-radius: 10px;
+}
+
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation-timeline: view();
+  }
+}
+
+@supports (animation-range: entry 0% entry 100%) {
+  .reveal {
+    animation-range: entry 0% entry 100%;
+  }
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+}
+
+::selection {
+  background-color: brown;
+  color: yellow;
+}
+
+/* Consistent keyboard focus without changing the site's colour palette. */
+:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 3px;
+}
+
+/* Leaflet controls inherit the site font and keep their licence credit readable. */
+.leaflet-container {
+  z-index: 0;
+  font: inherit;
+}
+
+.leaflet-control-attribution {
+  background: rgb(255 255 255 / 92%);
+  color: #334155;
+  font-size: 10px;
+}
+
+@keyframes slide {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
