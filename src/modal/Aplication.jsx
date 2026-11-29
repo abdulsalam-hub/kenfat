@@ -32,19 +32,45 @@ const Aplication=React.memo(function Application({
   const [copied, setCopied] = useState(false);
  
   const copyReceipt = async () => {
-    const receipt = `Kenfat Schools Admission Receipt
+    const receipt = `KENFAT SCHOOLS — ADMISSION TRACKING RECEIPT
+
 Student: ${applicantData.studentName}
 Application ID: ${appId}
-Tracking Code: ${trackingCode}
+Private Tracking Code: ${trackingCode}
 
-Use both details to track the application at Kenfat Schools.
+Open https://kenfat.vercel.app and choose Track Application.
+You need both details to check the application status.
 Keep the tracking code private.`;
+
+    const fallbackCopy = () => {
+      const textArea = document.createElement("textarea");
+      textArea.value = receipt;
+      textArea.setAttribute("readonly", "");
+      textArea.style.position = "fixed";
+      textArea.style.opacity = "0";
+      document.body.appendChild(textArea);
+      textArea.select();
+      const successful = document.execCommand("copy");
+      textArea.remove();
+      if (!successful) throw new Error("Clipboard access is unavailable.");
+    };
+
     try {
-      await navigator.clipboard.writeText(receipt);
+      if (navigator.clipboard?.writeText && window.isSecureContext) {
+        await navigator.clipboard.writeText(receipt);
+      } else {
+        fallbackCopy();
+      }
       setCopied(true);
       setError(null);
     } catch {
-      setError("Copy was blocked by this browser. Please use the Download receipt button.");
+      try {
+        fallbackCopy();
+        setCopied(true);
+        setError(null);
+      } catch {
+        setError("Copy is unavailable in this browser. Please use the Download receipt button.");
+      }
     }
   };
 
@@ -57,6 +83,7 @@ Application ID: ${appId}
 Private Tracking Code: ${trackingCode}
 
 Keep this receipt safe. You need both details to track your application.
+Open https://kenfat.vercel.app and choose Track Application.
 Do not share your private tracking code with anyone.`;
     const file = new Blob([receipt], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(file);
@@ -66,7 +93,7 @@ Do not share your private tracking code with anyone.`;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleApplication=async (e) =>
@@ -404,7 +431,7 @@ Do not share your private tracking code with anyone.`;
                   once received (Batch A)
                 </span>
               </div>
-              <div title="Keep your tracking details safe" className="w-full rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-left">
+              <div title="Keep your tracking details safe" aria-live="polite" aria-atomic="true" className="w-full rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-left">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Your tracking details</p>
                 <div className="mt-3">
                   <p className="text-[11px] font-bold uppercase text-slate-500">Application ID</p>
