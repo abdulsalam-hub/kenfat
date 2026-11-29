@@ -69,9 +69,14 @@ service cloud.firestore {
       // All personal application details are private to authorised management accounts.
       allow get, list: if isAdmin();
       allow update: if isAdmin() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"]) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt", "trackingLookupId"]) &&
         request.resource.data.status in ["pending", "approved", "rejected"] &&
-        request.resource.data.updatedAt == request.time;
+        request.resource.data.updatedAt == request.time &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["trackingLookupId"]) ||
+          (request.resource.data.trackingLookupId is string &&
+           request.resource.data.trackingLookupId.matches("^[a-f0-9]{64}$") &&
+           existsAfter(/databases/$(database)/documents/applicationTrackers/$(request.resource.data.trackingLookupId)) &&
+           getAfter(/databases/$(database)/documents/applicationTrackers/$(request.resource.data.trackingLookupId)).data.applicationId == applicationId));
       allow delete: if false;
     }
 
@@ -79,14 +84,22 @@ service cloud.firestore {
       // Parents may only make a direct lookup using their unguessable private code.
       allow get: if trackerId.matches('^[a-f0-9]{64}$');
       allow list: if false;
-      allow create: if validTrackerCreate(trackerId);
+      allow create: if validTrackerCreate(trackerId) || (isAdmin() &&
+        trackerId.matches("^[a-f0-9]{64}$") &&
+        request.resource.data.applicationId is string &&
+        request.resource.data.applicationId.matches("^KNF-[0-9]{4}-[0-9]{8}$") &&
+        existsAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)) &&
+        getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.trackingLookupId == trackerId &&
+        request.resource.data.keys().hasOnly(["applicationId", "studentName", "appliedCampus", "appliedClass", "status", "createdAt", "updatedAt", "messages"]) &&
+        request.resource.data.status in ["pending", "approved", "rejected"] &&
+        request.resource.data.messages is list && request.resource.data.messages.size() <= 20);
       allow update: if isAdmin() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt", "messages"]) &&
         request.resource.data.status in ["pending", "approved", "rejected"] &&
         request.resource.data.updatedAt == request.time &&
         request.resource.data.messages is list &&
         request.resource.data.messages.size() <= 20;
-      allow delete: if false;
+      allow delete: if isAdmin();
     }
 
     match /{document=**} {
