@@ -14,7 +14,7 @@ export function routeForTab(tab) {
 
 export function tabFromPath(pathname) {
   const normalizedPath = pathname.length > 1
-    ? pathname.replace(/\\/+$/, "")
+    ? pathname.replace(/\/+$/, "")
     : pathname;
 
   const entry = Object.entries(TAB_ROUTES).find(([, path]) => path === normalizedPath);
