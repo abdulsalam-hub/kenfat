@@ -151,7 +151,12 @@ const Home = React.memo(function Home({
                             ? "https://plus.unsplash.com/premium_photo-1764688021978-818a9be9f4de?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8OTd8fGElMjBzZWNvbmRhcnklMjBzY2hvb2wlMjBpbWFnZXxlbnwwfHwwfHx8MA%3D%3D"
                             : "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&q=80&w=800"
                       }
-                      alt="Kenfat Students"
+                      alt={campusMode === "primary" ? "Primary school pupils learning together" : campusMode === "secondary" ? "Secondary school students in a classroom" : "School pupils and students learning at Kenfat Schools"}
+                      width="800"
+                      height="600"
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                     />
                     <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-transparent to-transparent opacity-60"></div>
