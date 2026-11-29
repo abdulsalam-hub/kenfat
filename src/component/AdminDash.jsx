@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "../config/firebase";
-import { changeAdmissionStatus, fetchAdmissionApplications } from "../lib/admissions";
+import { changeAdmissionStatus, fetchAdmissionApplications, resetAdmissionTrackingCredentials } from "../lib/admissions";
 import Loading from "./Loading";
 import {
   ArrowLeft, BookOpen, CheckCircle2, Clock3, GraduationCap, LogOut,
-  Mail, Phone, RefreshCw, Search, Users, XCircle, Copy, LayoutDashboard,
+  Mail, Phone, RefreshCw, Search, Users, XCircle, Copy, LayoutDashboard, KeyRound, Download,
 } from "lucide-react";
 
 const statusStyles = {
@@ -30,6 +30,8 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
   const [status, setStatus] = useState("all");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [resettingId, setResettingId] = useState("");
+  const [resetCredentials, setResetCredentials] = useState(null);
 
   const loadApplications = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -80,6 +82,37 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
     } finally {
       setUpdatingId("");
     }
+  };
+
+  const resetTracking = async (applicationId) => {
+    if (!window.confirm("Reset this parent's tracking code? The old code will stop working. The application ID will remain unchanged.")) return;
+    setResettingId(applicationId); setError(""); setNotice(""); setResetCredentials(null);
+    try {
+      const credentials = await resetAdmissionTrackingCredentials(applicationId);
+      setResetCredentials(credentials);
+      setNotice("New tracking details generated. Copy or download them and send them securely to the parent.");
+      await loadApplications(true);
+    } catch (err) {
+      console.error("Unable to reset tracking details:", err);
+      setError(err.message || "Unable to reset tracking details.");
+    } finally { setResettingId(""); }
+  };
+
+  const copyNewCredentials = async () => {
+    if (!resetCredentials) return;
+    const content = `Kenfat Schools Admission Tracking Details\nApplication ID: ${resetCredentials.applicationId}\nPrivate Tracking Code: ${resetCredentials.trackingCode}\nKeep this code private. The previous tracking code is no longer valid.`;
+    try { await navigator.clipboard.writeText(content); setNotice("New tracking details copied."); }
+    catch { setError("Copy was blocked. You can still download the tracking details."); }
+  };
+
+  const downloadNewCredentials = () => {
+    if (!resetCredentials) return;
+    const content = `Kenfat Schools Admission Tracking Details\nApplication ID: ${resetCredentials.applicationId}\nPrivate Tracking Code: ${resetCredentials.trackingCode}\nKeep this code private. The previous tracking code is no longer valid.\n`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = `Kenfat-Tracking-${resetCredentials.applicationId}.txt`;
+    link.click(); URL.revokeObjectURL(url);
   };
 
   const copyId = async (id) => {
@@ -179,6 +212,22 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
               </div>
 
               {error && <div role="alert" className="mx-4 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 md:mx-6">{error}</div>}
+              {resetCredentials && (
+                <div className="mx-4 mt-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 md:mx-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div><p className="text-sm font-extrabold text-indigo-950">New parent tracking details</p><p className="mt-1 text-xs text-indigo-800">The old private code is now invalid. Share these new details directly with the parent.</p></div>
+                    <button onClick={() => setResetCredentials(null)} className="rounded-lg px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100">Dismiss</button>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Application ID</p><p className="mt-1 break-all font-mono text-sm font-bold text-slate-900">{resetCredentials.applicationId}</p></div>
+                    <div className="rounded-xl bg-white p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">New private tracking code</p><p className="mt-1 font-mono text-lg font-black tracking-wider text-slate-900">{resetCredentials.trackingCode}</p></div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button onClick={copyNewCredentials} className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-800"><Copy size={15}/> Copy details</button>
+                    <button onClick={downloadNewCredentials} className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100"><Download size={15}/> Download receipt</button>
+                  </div>
+                </div>
+              )}
               {notice && <div role="status" className="mx-4 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 md:mx-6">{notice}</div>}
 
               <div className="space-y-3 p-4 md:p-6">
@@ -216,6 +265,7 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
                       </div>
                       <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
                         {phone && <a href={`https://wa.me/${phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">WhatsApp parent</a>}
+                        <button disabled={resettingId === applicationId} onClick={() => resetTracking(applicationId)} className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"><KeyRound size={14}/>{resettingId === applicationId ? "Resetting…" : "Reset tracking details"}</button>
                         {currentStatus !== "pending" && <button disabled={updatingId === item.id} onClick={() => updateStatus(applicationId, "pending")} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Set pending</button>}
                         {currentStatus !== "rejected" && <button disabled={updatingId === item.id} onClick={() => updateStatus(applicationId, "rejected")} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">{updatingId === item.id ? "Saving…" : "Reject"}</button>}
                         {currentStatus !== "approved" && <button disabled={updatingId === item.id} onClick={() => updateStatus(applicationId, "approved")} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">{updatingId === item.id ? "Saving…" : "Approve application"}</button>}
