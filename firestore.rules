@@ -87,7 +87,7 @@ service cloud.firestore {
       allow create: if validTrackerCreate(trackerId) || (isAdmin() &&
         trackerId.matches("^[a-f0-9]{64}$") &&
         request.resource.data.applicationId is string &&
-        request.resource.data.applicationId.matches("^KNF-[0-9]{4}-[0-9]{8}$") &&
+        request.resource.data.applicationId.matches("^KNF-[0-9]{4}-([0-9]{8}|[A-Fa-f0-9]{16})$") &&
         existsAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)) &&
         getAfter(/databases/$(database)/documents/applications/$(request.resource.data.applicationId)).data.trackingLookupId == trackerId &&
         request.resource.data.keys().hasOnly(["applicationId", "studentName", "appliedCampus", "appliedClass", "status", "createdAt", "updatedAt", "messages"]) &&
