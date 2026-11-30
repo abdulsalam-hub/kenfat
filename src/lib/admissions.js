@@ -213,6 +213,17 @@ export async function resetAdmissionTrackingCredentials(applicationId) {
 
 /** Only Firebase users carrying the admin custom claim can list private records. */
 export async function fetchAdmissionApplications() {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    throw new Error("Your management session has expired. Please sign in again.");
+  }
+
+  // Refresh the Firebase ID token so recently assigned admin claims are recognised.
+  const token = await currentUser.getIdTokenResult(true);
+  if (token.claims.admin !== true) {
+    throw new Error("This account does not currently have management access. Please sign out and contact the school administrator.");
+  }
+
   const snapshot = await getDocs(collection(db, "applications"));
   const applications = snapshot.docs.map((document) => {
     const data = document.data();
