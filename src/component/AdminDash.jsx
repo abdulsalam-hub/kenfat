@@ -235,6 +235,7 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
                   const student = valueOf(item, "studentName", "studentname") || "Student name unavailable";
                   const parent = valueOf(item, "parentName", "parent name") || "—";
                   const phone = valueOf(item, "parentPhone", "parent number");
+                  const address = valueOf(item, "address", "homeAddress", "parentAddress", "residentialAddress");
                   const parentEmail = valueOf(item, "parentEmail", "parent email");
                   const campus = valueOf(item, "appliedCampus", "schoolsection") || "—";
                   const appliedClass = valueOf(item, "appliedClass", "intendedclass") || "—";
@@ -261,6 +262,7 @@ const AdminDash = ({ setIsPortalModalOpen }) => {
                       <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 text-xs text-slate-600 sm:grid-cols-2 xl:grid-cols-3">
                         <p className="flex items-center gap-2"><Users size={14} className="text-slate-400" /> Parent: <strong className="break-words text-slate-800">{parent}</strong></p>
                         {phone && <a href={`tel:${phone}`} className="flex items-center gap-2 hover:text-indigo-700"><Phone size={14} className="text-slate-400" /> {phone}</a>}
+                        {address && <p className="flex items-start gap-2 sm:col-span-2 xl:col-span-3"><span className="shrink-0 text-slate-400">Address:</span><span className="break-words text-slate-700">{address}</span></p>}
                         {parentEmail && <a href={`mailto:${parentEmail}`} className="flex min-w-0 items-center gap-2 break-all hover:text-indigo-700"><Mail size={14} className="shrink-0 text-slate-400" /> {parentEmail}</a>}
                       </div>
                       <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
